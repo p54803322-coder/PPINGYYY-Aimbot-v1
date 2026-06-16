@@ -1,11 +1,11 @@
--- [[ PPINGYYY V1 - FIXED RUNSERVICE ]] --
+-- [[ PPINGYYY V1 - OFFICIAL BUGFIXED BUILD ]] --
 
 local Players = game:GetService("Players")
--- แก้จุดบัก: ดึง Service แบบการันตีว่าต้องมา ถ้าไม่มาให้รอจนกว่าจะมา
 local RunService = game:GetService("RunService") or game:FindService("RunService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
+-- สร้าง ScreenGui หลัก
 local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
 
 local AimbotEnabled = false
@@ -35,6 +35,8 @@ KeyInput.Size = UDim2.new(0, 180, 0, 30)
 KeyInput.Position = UDim2.new(0.5, -90, 0.25, 0)
 KeyInput.PlaceholderText = "Enter Key..."
 KeyInput.Text = ""
+KeyInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeyInput.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 KeyInput.Parent = KeyFrame
 
 local SubmitBtn = Instance.new("TextButton", KeyFrame)
@@ -44,6 +46,7 @@ SubmitBtn.Text = "SUBMIT"
 SubmitBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 SubmitBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 SubmitBtn.Font = Enum.Font.SourceSansBold
+SubmitBtn.TextSize = 14
 SubmitBtn.Parent = KeyFrame
 
 local InfoText = Instance.new("TextLabel", KeyFrame)
@@ -57,7 +60,7 @@ InfoText.TextSize = 12
 InfoText.Parent = KeyFrame
 
 -- ==========================================
--- [2. หน้าต่างหลัก (ซ่อนไว้รอ)]
+-- [2. หน้าต่างหลัก HUB]
 -- ==========================================
 local MainFrame = Instance.new("Frame", ScreenGui)
 MainFrame.Size = UDim2.new(0, 180, 0, 140)
@@ -84,6 +87,7 @@ AimBtn.Text = "AIMBOT: OFF"
 AimBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 AimBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 AimBtn.Font = Enum.Font.SourceSansBold
+AimBtn.TextSize = 14
 AimBtn.Parent = MainFrame
 
 local ESPBtn = Instance.new("TextButton", MainFrame)
@@ -93,6 +97,7 @@ ESPBtn.Text = "ESP: OFF"
 ESPBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 ESPBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
 ESPBtn.Font = Enum.Font.SourceSansBold
+ESPBtn.TextSize = 14
 ESPBtn.Parent = MainFrame
 
 AimBtn.MouseButton1Click:Connect(function()
@@ -108,10 +113,10 @@ ESPBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ==========================================
--- [3. ฟังก์ชันจัดการระบบ ESP]
+-- [3. ระบบสร้างฟังก์ชัน ESP (Drawing API)]
 -- ==========================================
 local function createESP(player)
-    if not Drawing then return end -- กันระเบิดกรณี Executor ไม่รองรับ Drawing
+    if not Drawing then return end
     local box = Drawing.new("Square"); box.Visible = false; box.Filled = false; box.Thickness = 1
     local tracer = Drawing.new("Line"); tracer.Visible = false; tracer.Thickness = 1
     local hpBar = Drawing.new("Square"); hpBar.Visible = false; hpBar.Filled = true
@@ -120,29 +125,37 @@ end
 
 for _, p in pairs(Players:GetPlayers()) do if p ~= LocalPlayer then createESP(p) end end
 Players.PlayerAdded:Connect(createESP)
-Players.PlayerRemoving:Connect(function(p) if espObjects[p] then for _, v in pairs(espObjects[p]) do v:Remove() end espObjects[p] = nil end end)
+Players.PlayerRemoving:Connect(function(p) 
+    if espObjects[p] then 
+        for _, v in pairs(espObjects[p]) do v:Remove() end 
+        espObjects[p] = nil 
+    end 
+end)
 
 -- ==========================================
--- [4. ฟังก์ชันประมวลผลหลัก (Aimbot & ESP)]
+-- [4. ฟังก์ชันประมวลผลลูปหลัก (แก้บั๊ก Wall Check)]
 -- ==========================================
 local function UpdateLoop()
-    -- ระบบ ESP
+    -- [ระบบทำงาน ESP]
     for player, objs in pairs(espObjects) do
         if ESPEnabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("Head") and player.Character:FindFirstChild("Humanoid") then
             local pos, on = Camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
             if on then
                 local headPos = Camera:WorldToViewportPoint(player.Character.Head.Position)
                 local size = (Camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position - Vector3.new(0, 3, 0)).Y - headPos.Y)
-                local w = size/2
+                local w = size / 2
                 
                 objs.box.Size = Vector2.new(w, size); objs.box.Position = Vector2.new(pos.X - w/2, headPos.Y)
-                objs.box.Color = Color3.new(1,1,1); objs.box.Visible = true
+                objs.box.Color = Color3.new(1, 1, 1); objs.box.Visible = true
                 
-                objs.tracer.From = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y); objs.tracer.To = Vector2.new(pos.X, pos.Y); objs.tracer.Visible = true
+                objs.tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y); objs.tracer.To = Vector2.new(pos.X, pos.Y); objs.tracer.Visible = true
                 
-                local hp = player.Character.Humanoid.Health / player.Character.Humanoid.MaxHealth
-                objs.hp.Size = Vector2.new(2, size*hp); objs.hp.Position = Vector2.new(pos.X - w/2 - 5, headPos.Y + (size*(1-hp)))
-                objs.hp.Color = Color3.fromRGB(255*(1-hp), 255*hp, 0); objs.hp.Visible = true
+                local humanoid = player.Character.Humanoid
+                local hp = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
+                objs.hp.Size = Vector2.new(2, size * hp)
+                objs.hp.Position = Vector2.new(pos.X - w/2 - 5, headPos.Y + (size * (1 - hp)))
+                objs.hp.Color = Color3.fromRGB(255 * (1 - hp), 255 * hp, 0)
+                objs.hp.Visible = true
             else
                 objs.box.Visible = false; objs.tracer.Visible = false; objs.hp.Visible = false
             end
@@ -151,36 +164,51 @@ local function UpdateLoop()
         end
     end
 
-    -- ระบบ Aimbot (เวอร์ชันอัปเกรด ล็อคแน่นสะบัดหลุด)
+    -- [ระบบทำงาน AIMBOT - อัปเกรดตัวกรองกำแพงล่องหน]
     if AimbotEnabled then
         local closest = nil
-        local maxFOV = 250
+        local maxFOV = 250 -- รัศมีวงกลมจับเป้า
         
         for _, v in pairs(Players:GetPlayers()) do
             if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("Head") and v.Character:FindFirstChild("Humanoid") and v.Character.Humanoid.Health > 0 then
-                local pos, on = Camera:WorldToViewportPoint(v.Character.Head.Position)
+                local head = v.Character.Head
+                local pos, on = Camera:WorldToViewportPoint(head.Position)
+                
                 if on then
                     local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
                     local fovDistance = (Vector2.new(pos.X, pos.Y) - screenCenter).Magnitude
                     
                     if fovDistance < maxFOV then
-                        maxFOV = fovDistance
-                        closest = v.Character.Head
+                        -- ใช้ระบบ RaycastParams แบบใหม่เพื่อข้ามสิ่งล่องหนและข้ามตัวผู้เล่น
+                        local raycastParams = RaycastParams.new()
+                        raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+                        raycastParams.FilterDescendantsInstances = {LocalPlayer.Character, v.Character, workspace.CurrentCamera}
+                        raycastParams.IgnoreWater = true
+                        
+                        local origin = Camera.CFrame.Position
+                        local direction = (head.Position - origin)
+                        local raycastResult = workspace:Raycast(origin, direction, raycastParams)
+                        
+                        -- ถ้าเลเซอร์ไม่ชนอะไรเลย หรือถ้าชนแต่ชิ้นส่วนนั้นทะลุผ่านได้ (CanCollide = false) ให้ถือว่ามองเห็นศัตรู!
+                        if not raycastResult or (raycastResult and raycastResult.Instance.CanCollide == false) then
+                            maxFOV = fovDistance
+                            closest = head
+                        end
                     end
                 end
             end
         end
         if closest then 
+            -- ล็อกแน่นหนึบสู้มือ 95% ยิงสวนคมๆ
             Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, closest.Position), 0.95) 
         end
     end
 end
 
--- ผูกลูปเข้ากับระบบเกม (ป้องกันเหตุการณ์ดึง RunService ไม่มา)
+-- ระบบลูปสำรอง
 if RunService then
     RunService.RenderStepped:Connect(UpdateLoop)
 else
-    -- แผนสำรองถ้า Executor เอ๋อดึงบ่นิมา รันลูปแยกเองแม่่งเลย!
     task.spawn(function()
         while true do
             task.wait()
